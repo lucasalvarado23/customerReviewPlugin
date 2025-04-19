@@ -2,8 +2,10 @@
 /*
 Plugin Name: Customer Experience Feedback
 Description: Allows customers to rate their experience, collects optional details, and sends the feedback via email. Redirects on 4-5 stars if URLs are provided.
-Version: 5.3
+Version: 5.5
 Author: Lucas
+License: GPLv2 or later
+License URI: http://www.gnu.org/licenses/gpl-2.0.html
 */
 
 if (!defined('ABSPATH')) {
@@ -255,12 +257,29 @@ function ce_feedback_submit() {
         foreach ($valid_emails as $admin_email) {
             if (!empty($admin_email)) {
                 error_log("CE Feedback: Attempting to send email to {$admin_email}");
+                
+                // Add debugging information
+                error_log("CE Feedback: Email configuration - From: " . get_option('admin_email'));
+                error_log("CE Feedback: Email subject: " . $subject);
+                error_log("CE Feedback: Email headers: " . print_r($headers, true));
+                
+                // Test mail function
+                if (!function_exists('wp_mail')) {
+                    error_log("CE Feedback: wp_mail function does not exist");
+                    throw new Exception('WordPress mail function is not available');
+                }
+                
                 $mail_sent = wp_mail($admin_email, $subject, $message, $headers, $attachments);
                 if ($mail_sent) {
                     $email_sent = true;
                     error_log("CE Feedback: Successfully sent email to {$admin_email}");
                 } else {
                     error_log("CE Feedback: Failed to send notification email to {$admin_email}");
+                    // Add more detailed error information
+                    global $phpmailer;
+                    if (isset($phpmailer) && is_wp_error($phpmailer->ErrorInfo)) {
+                        error_log("CE Feedback: PHPMailer error: " . $phpmailer->ErrorInfo);
+                    }
                 }
             }
         }

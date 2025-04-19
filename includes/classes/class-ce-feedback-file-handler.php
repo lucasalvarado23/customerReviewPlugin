@@ -144,9 +144,22 @@ class CE_Feedback_File_Handler {
         $filename = wp_generate_password(32, false) . '.' . $ext;
         $filepath = $this->upload_dir . '/' . $filename;
         
-        // Move file to secure location
-        if (!move_uploaded_file($file['tmp_name'], $filepath)) {
+        // Use WordPress's upload handling
+        $upload = wp_handle_upload($file, array('test_form' => false));
+        
+        if (isset($upload['error'])) {
+            $this->errors[] = $upload['error'];
+            return false;
+        }
+        
+        if (!isset($upload['file'])) {
             $this->errors[] = 'Failed to store file';
+            return false;
+        }
+        
+        // Move file to secure location
+        if (!rename($upload['file'], $filepath)) {
+            $this->errors[] = 'Failed to move file to secure location';
             return false;
         }
         
