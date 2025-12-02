@@ -15,24 +15,28 @@ class CE_Feedback_Validator {
     private $rules = [
         'name' => [
             'max_length' => 100,
-            'pattern' => '/^[a-zA-Z\s\'-]+$/',
+            'min_length' => 1,
+            'pattern' => '/^[\p{L}\s\'-]+$/u', // Unicode-aware pattern for international names
             'required' => true,
             'sanitize' => 'sanitize_text_field'
         ],
         'email' => [
             'max_length' => 254,
+            'min_length' => 3,
             'pattern' => '/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/',
             'required' => true,
             'sanitize' => 'sanitize_email'
         ],
         'phone' => [
             'max_length' => 20,
-            'pattern' => '/^[\+\d\s\(\)-]+$/',
+            'min_length' => 0,
+            'pattern' => '/^[\+\d\s\(\)-]{0,20}$/', // Stricter phone pattern
             'required' => false,
             'sanitize' => 'sanitize_text_field'
         ],
         'description' => [
             'max_length' => 2500,
+            'min_length' => 0,
             'pattern' => null,
             'required' => false,
             'sanitize' => 'sanitize_textarea_field'
@@ -77,14 +81,28 @@ class CE_Feedback_Validator {
             // Sanitize the value
             $value = call_user_func($rule['sanitize'], $value);
             
+            // Check minimum length
+            if (isset($rule['min_length']) && strlen($value) < $rule['min_length']) {
+                $this->errors[$field] = sprintf('%s must be at least %d characters', ucfirst($field), $rule['min_length']);
+                continue;
+            }
+            
             // Check maximum length
             if (isset($rule['max_length']) && strlen($value) > $rule['max_length']) {
                 $this->errors[$field] = sprintf('%s must not exceed %d characters', ucfirst($field), $rule['max_length']);
+                continue;
             }
             
             // Check pattern if specified
             if (!empty($rule['pattern']) && !preg_match($rule['pattern'], $value)) {
                 $this->errors[$field] = sprintf('%s contains invalid characters', ucfirst($field));
+                continue;
+            }
+            
+            // Additional validation: check for null bytes and other dangerous characters
+            if (strpos($value, "\x00") !== false) {
+                $this->errors[$field] = sprintf('%s contains invalid characters', ucfirst($field));
+                continue;
             }
             
             // Special validation for email

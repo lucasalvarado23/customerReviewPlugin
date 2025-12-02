@@ -18,7 +18,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const step2 = document.querySelector('.ce-step-2');
     const descriptionField = document.querySelector('#description');
     const charCount = document.querySelector('.char-count');
-    const maxChars = 500;
+    const maxChars = ce_feedback.max_chars || 2500; // Fixed: matches PHP validation
 
     // Create loader element
     const loader = document.createElement('div');
@@ -33,7 +33,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Initialize character count
     if (descriptionField && charCount) {
-        charCount.textContent = `0/${maxChars} characters`;
+        charCount.textContent = `0/${maxChars}`;
     }
 
     // Star hover and selection functionality
@@ -89,12 +89,16 @@ document.addEventListener('DOMContentLoaded', function() {
     // Character count update
     if (descriptionField) {
         descriptionField.addEventListener('input', function() {
-            const remaining = maxChars - this.value.length;
+            const currentLength = this.value.length;
             if (charCount) {
-                charCount.textContent = `${this.value.length}/${maxChars} characters`;
+                charCount.textContent = `${currentLength}/${maxChars}`;
             }
-            if (remaining < 0) {
+            // Enforce max length
+            if (currentLength > maxChars) {
                 this.value = this.value.substring(0, maxChars);
+                if (charCount) {
+                    charCount.textContent = `${maxChars}/${maxChars}`;
+                }
             }
         });
     }
@@ -139,26 +143,42 @@ document.addEventListener('DOMContentLoaded', function() {
             .then(data => {
                 loader.style.display = 'none';
                 if (data.success) {
-                    formContainer.innerHTML = '<p>Thank you for your feedback!</p>';
-                    // Redirect to home page after 1.5 seconds
+                    // Show success message
+                    const successMessage = data.data && data.data.message ? data.data.message : 'Thank you for your feedback!';
+                    const redirectUrl = (data.data && data.data.redirect) ? data.data.redirect : (ce_feedback.home_url || window.location.origin + '/');
+                    
+                    formContainer.innerHTML = '<div style="text-align: center; padding: 40px;"><h3 style="color: #4CAF50; margin-bottom: 20px;">✓ ' + successMessage + '</h3><p style="color: #666;">Redirecting you to the home page...</p></div>';
+                    
+                    // Redirect to home page immediately - use window.location.replace for immediate redirect
                     setTimeout(() => {
-                        window.location.href = ce_feedback.home_url;
-                    }, 1500);
+                        window.location.replace(redirectUrl);
+                    }, 1000);
                 } else {
-                    const errorMessage = document.querySelector('.ce-error-message');
-                    if (errorMessage) {
-                        errorMessage.textContent = data.data || 'An error occurred. Please try again.';
-                        errorMessage.style.display = 'block';
+                    // Use textContent instead of innerHTML to prevent XSS
+                    let errorMessage = document.querySelector('.ce-error-message');
+                    if (!errorMessage) {
+                        errorMessage = document.createElement('div');
+                        errorMessage.className = 'ce-error-message';
+                        errorMessage.style.cssText = 'color: #ff0000; font-size: 0.9rem; margin-top: 10px; padding: 10px; background-color: #ffe6e6; border-radius: 4px;';
+                        feedbackForm.insertBefore(errorMessage, feedbackForm.firstChild);
                     }
+                    errorMessage.textContent = data.data || 'An error occurred. Please try again.';
+                    errorMessage.style.display = 'block';
+                    
+                    // Scroll to error message
+                    errorMessage.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 }
             })
             .catch(() => {
                 loader.style.display = 'none';
-                const errorMessage = document.querySelector('.ce-error-message');
-                if (errorMessage) {
-                    errorMessage.textContent = 'An error occurred. Please try again.';
-                    errorMessage.style.display = 'block';
+                let errorMessage = document.querySelector('.ce-error-message');
+                if (!errorMessage) {
+                    errorMessage = document.createElement('div');
+                    errorMessage.className = 'ce-error-message';
+                    feedbackForm.appendChild(errorMessage);
                 }
+                errorMessage.textContent = 'An error occurred. Please try again.';
+                errorMessage.style.display = 'block';
             });
         });
     }

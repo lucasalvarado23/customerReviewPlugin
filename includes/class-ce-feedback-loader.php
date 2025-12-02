@@ -27,6 +27,8 @@ class CE_Feedback_Loader {
         // Load classes
         require_once plugin_dir_path(__FILE__) . 'classes/class-ce-feedback-validator.php';
         require_once plugin_dir_path(__FILE__) . 'classes/class-ce-feedback-file-handler.php';
+        require_once plugin_dir_path(__FILE__) . 'classes/class-ce-feedback-logger.php';
+        require_once plugin_dir_path(__FILE__) . 'classes/class-ce-feedback-database.php';
     }
 
     /**
@@ -36,6 +38,9 @@ class CE_Feedback_Loader {
         // Initialize file handler
         global $ce_feedback_file_handler;
         $ce_feedback_file_handler = new CE_Feedback_File_Handler();
+        
+        // Create database table on activation
+        CE_Feedback_Database::create_table();
         
         // Schedule cleanup
         if (!wp_next_scheduled('ce_feedback_cleanup')) {
